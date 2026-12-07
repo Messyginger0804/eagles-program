@@ -5,15 +5,17 @@ import RosterTable from '../components/RosterTable.astro';
 import GameRow from '../components/GameRow.astro';
 import StatsSource from '../components/StatsSource.astro';
 import StatCaveat from '../components/StatCaveat.astro';
-import { getTeam, getRoster, getSeasonStats, getGames, getScheduleEvents, getNextGame, getOpponent } from '../lib/data';
-import { seniors, leaders, mergeSchedule } from '../lib/season';
-import { kickoffLabel, fullName, playerForStatRow, byNumber, recordStr, primaryKey, shortDate, statHighlight, paragraphs, opponentSlug, WH_NAME } from '../lib/format';
-import { WELCOME_NOTE } from '../config';
+import { getTeam, getRoster, getSeasonStats, getGames, getScheduleEvents, getNextGame, getOpponent, isSeasonOver } from '../lib/data';
+import { welcomeNote } from '../lib/welcome';
+import { seniors, leaders, mergeSchedule, categoryCoverage, coverageLabel } from '../lib/season';
+import { kickoffLabel, fullName, playerForStatRow, byNumber, recordStr, primaryKey, shortDate, seniorHighlight, paragraphs, opponentSlug, WH_NAME } from '../lib/format';
 const team = getTeam(), roster = getRoster(), stats = getSeasonStats(), games = getGames();
 const game = getNextGame();
+const over = isSeasonOver();
 const schedule = mergeSchedule(games, getScheduleEvents());
 const opp = game ? getOpponent(opponentSlug(game)) : undefined;
 const division = team.classification.replace(/Division 1$/, 'Division I');
+const coverage = categoryCoverage(games);
 const srs = byNumber(seniors(roster));
 const colLabel = (c: (typeof stats.categories)[number]) => c.columns.find((x) => x.key === primaryKey(c))?.label ?? '';
 ---
@@ -24,17 +26,17 @@ const colLabel = (c: (typeof stats.categories)[number]) => c.columns.find((x) =>
   </div>
 
   <section class="cover avoid-break" aria-label="Cover">
-    <p class="cover__masthead">Game Day Program · Fan Edition {team.season}</p>
+    <p class="cover__masthead">{over ? `${team.season} Season · Thank You Edition` : `Game Day Program · Fan Edition ${team.season}`}</p>
     <p class="cover__wordmark">Eagles</p>
     <p class="cover__team">{team.school} {team.city}, {team.state}</p>
     <p class="cover__record">{recordStr(team.record.overall)}</p>
     <p class="cover__sub">({recordStr(team.record.district)} district)</p>
-    <p class="cover__tag">{division} Playoffs</p>
+    <p class="cover__tag">{over ? division : `${division} Playoffs`}</p>
   </section>
 
   <section class="page-break-before" aria-labelledby="p-welcome">
-    <h2 id="p-welcome">Welcome</h2>
-    <div class="welcome">{paragraphs(WELCOME_NOTE).map((t) => <p>{t}</p>)}</div>
+    <h2 id="p-welcome">{over ? 'Thank You' : 'Welcome'}</h2>
+    <div class="welcome">{paragraphs(welcomeNote(over, team.season).note).map((t) => <p>{t}</p>)}</div>
   </section>
 
   <section class="page-break-before print-section" aria-labelledby="p-sched">
@@ -71,7 +73,7 @@ const colLabel = (c: (typeof stats.categories)[number]) => c.columns.find((x) =>
       {stats.categories.map((c) => {
         const top = leaders(stats, c.key, primaryKey(c), 5);
         return top.length ? (
-          <div class="avoid-break"><h3>{c.label} ({colLabel(c)})</h3>
+          <div class="avoid-break"><h3>{c.label} ({colLabel(c)}){coverageLabel(coverage[c.key]) && <span class="muted"> · {coverageLabel(coverage[c.key])}</span>}</h3>
             <ol>{top.map((r) => {
               const pl = playerForStatRow(roster, r);
               return <li>#{r.number} {pl ? <a href={withBase(`/players/${pl.slug}`)}>{fullName(pl)}</a> : r.nameAbbrev} — {r.value}</li>;
@@ -87,7 +89,7 @@ const colLabel = (c: (typeof stats.categories)[number]) => c.columns.find((x) =>
       <caption class="sr-only">Seniors</caption>
       <thead><tr><th scope="col" class="num">#</th><th scope="col">Name</th><th scope="col">Pos</th><th scope="col">Season highlight</th></tr></thead>
       <tbody>{srs.map((p) => (
-        <tr><th scope="row" class="num">{p.number}</th><td>{fullName(p)}</td><td>{p.positions.join(', ') || '—'}</td><td>{statHighlight(roster, stats, p) ?? '—'}</td></tr>
+        <tr><th scope="row" class="num">{p.number}</th><td>{fullName(p)}</td><td>{p.positions.join(', ') || '—'}</td><td>{seniorHighlight(roster, stats, p, coverage) ?? '—'}</td></tr>
       ))}</tbody>
     </table></div>
     <p class="caveat">Thank you, seniors. Unofficial fan program; stats as entered on MaxPreps.</p>

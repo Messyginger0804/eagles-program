@@ -373,3 +373,28 @@ export function mergeSchedule(games: Game[], events: ScheduleEvent[]): ScheduleI
     })
     .map((x) => x.item);
 }
+
+export interface Coverage { recorded: number; played: number }
+
+/**
+ * Per stat category: final games that have at least one per-game row, against final games played.
+ * MaxPreps sometimes has a category (passing, rushing) for only some games, so a season total in it
+ * can cover fewer games than the team played. For categories where "no row" can mean a genuine zero
+ * (sacks, interceptions) this is a lower bound on recorded games.
+ */
+export function categoryCoverage(games: Game[]): Record<string, Coverage> {
+  const finals = games.filter((g) => g.status === 'final');
+  const out: Record<string, Coverage> = {};
+  for (const g of finals) {
+    for (const c of g.playerStats?.categories ?? []) out[c.key] ??= { recorded: 0, played: finals.length };
+  }
+  for (const g of finals) {
+    for (const c of g.playerStats?.categories ?? []) if (c.rows.length > 0) out[c.key]!.recorded++;
+  }
+  return out;
+}
+
+/** "1 of 12 games recorded" when the category covers fewer games than were played, else null. */
+export function coverageLabel(c: Coverage | undefined): string | null {
+  return c && c.recorded < c.played ? `${c.recorded} of ${c.played} games recorded` : null;
+}

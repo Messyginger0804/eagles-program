@@ -20,6 +20,18 @@ This fan-made program helps everyone in the stands put a name to a number. Thank
 — A proud Eagles football parent`;
 
 /**
+ * Season-over thank-you note, used instead of WELCOME_NOTE once the season is over (see seasonOver in
+ * src/lib/playoffs.ts). Same format as WELCOME_NOTE. The year comes from the data.
+ */
+export const SEASON_THANKS_NOTE = (season: number) => `Thank you, Eagles.
+
+The ${season} season is in the books. To every player who put in the work, in the weight room, at practice and under the lights: thank you. Seniors, you set the standard for the ones coming up behind you.
+
+Coaches, families and fans, thank you for showing up all season. This program stays up as the record of what this team did.
+
+— A proud Eagles football parent`;
+
+/**
  * "Eagle-on-Eagle" alert sheet. Shows only when the next game's opponent mascot equals ours (see src/lib/mascot.ts).
  * Tweak the copy freely; keep it family-friendly.
  */

@@ -2,8 +2,11 @@
 import { withBase } from '../lib/url';
 import Program from '../layouts/Program.astro';
 import { MAXPREPS_TEAM_URL } from '../config';
+import { isSeasonOver } from '../lib/data';
 const links = [
-  { href: withBase('/matchup'), label: 'Matchup', note: 'This week: both rosters and records' },
+  isSeasonOver()
+    ? { href: withBase('/matchup'), label: 'Season Recap', note: 'Final record, results and team leaders' }
+    : { href: withBase('/matchup'), label: 'Matchup', note: 'This week: both rosters and records' },
   { href: withBase('/seniors-coaches'), label: 'Seniors & Coaches', note: 'Welcome note, seniors, staff' },
   { href: withBase('/print'), label: 'Print', note: 'Take the program to the stands' },
   { href: withBase('/fix-a-name'), label: 'Fix a Name', note: 'Send a nickname, spelling fix or removal request' },

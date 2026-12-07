@@ -72,3 +72,23 @@ export function playoffOutlook(games: Game[], rounds: PlayoffRoundInfo[]): Playo
 export function gamesLeftLine(n: number): string {
   return n === 1 ? '1 game to a state title' : `${n} games to a state title`;
 }
+
+/**
+ * True when the season has ended: nothing is left on the schedule and the playoff run is over
+ * (eliminated or champion). No games, no playoff game yet, or an unknown season in the config is not over.
+ */
+export function seasonOver(games: Game[], rounds: PlayoffRoundInfo[]): boolean {
+  if (games.length === 0 || games.some((g) => g.status === 'scheduled')) return false;
+  const o = playoffOutlook(games, rounds);
+  return o.eliminated || o.champion;
+}
+
+/** Playoff rounds the team played in date order (as stored), and how many it won. */
+export function playoffRun(games: Game[]): { rounds: string[]; wins: number } {
+  const played = games
+    .map((g, i) => ({ g, i }))
+    .filter(({ g }) => g.playoff && g.status === 'final')
+    .sort((a, b) => (a.g.date ?? '9999').localeCompare(b.g.date ?? '9999') || a.i - b.i)
+    .map(({ g }) => g);
+  return { rounds: played.map((g) => g.round?.trim() || 'Playoffs'), wins: played.filter((g) => g.result === 'W').length };
+}

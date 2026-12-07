@@ -1,0 +1,54 @@
+---
+// /matchup content once the season is over: final record, results and team stat leaders. All from data.
+import { withBase } from '../lib/url';
+import { getTeam, getGames, getSeasonStats } from '../lib/data';
+import { splitRecord, LEADER_STATS, topLeader, categoryCoverage, coverageLabel } from '../lib/season';
+import { playoffRun } from '../lib/playoffs';
+import { recordStr, splitRecordLine, shortDate, WH_NAME } from '../lib/format';
+const team = getTeam();
+const games = getGames();
+const stats = getSeasonStats();
+const run = playoffRun(games);
+const results = games.filter((g) => g.score);
+const coverage = categoryCoverage(games);
+const leaderRows = LEADER_STATS.map((s) => ({ label: s.label, cov: coverageLabel(coverage[s.category]), wh: topLeader(stats, s.category, s.column) }));
+const showLeaders = leaderRows.some((r) => r.wh);
+---
+<p class="card lede">Thank you, Eagles, for the {team.season} season. Here is how it went.</p>
+
+<dl class="facts">
+  <div><dt>{WH_NAME} record</dt><dd>{recordStr(team.record.overall)} ({recordStr(team.record.district)} district)<span class="facts__sub">{splitRecordLine(splitRecord(games))}</span></dd></div>
+  {run.rounds.length > 0 && <div><dt>Playoff run</dt><dd>{run.rounds.join(' · ')}</dd></div>}
+</dl>
+
+<h2 class="section-title">Season Results</h2>
+<div class="table-scroll" role="region" tabindex="0" aria-label={`${WH_NAME} results`}><table>
+  <caption class="sr-only">{WH_NAME} results</caption>
+  <thead><tr><th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Result</th></tr></thead>
+  <tbody>{results.map((g) => (
+    <tr><th scope="row">{shortDate(g.date)}</th><td>{g.location === 'away' ? 'at' : 'vs.'} {g.opponent.name}</td><td>{g.result} {g.score!.wh}-{g.score!.opp}</td></tr>
+  ))}</tbody>
+</table></div>
+<p class="linkrow"><a href={withBase('/schedule')}>Full schedule and game pages</a></p>
+
+{showLeaders && (
+  <>
+    <h2 class="section-title">Team Leaders</h2>
+    <div class="table-scroll" role="region" tabindex="0" aria-label="Season leaders"><table class="matchup-leaders">
+      <caption class="sr-only">{WH_NAME} season leaders</caption>
+      <colgroup><col style="width: 40%" /><col style="width: 60%" /></colgroup>
+      <thead><tr><th scope="col">Stat</th><th scope="col">Leader</th></tr></thead>
+      <tbody>{leaderRows.map((r) => (
+        <tr>
+          <th scope="row">{r.label}</th>
+          <td>{r.wh ? <><span class="matchup-leaders__name">{r.wh.nameAbbrev}</span> <strong>{r.wh.value}</strong>{r.cov && <span class="leaders-cov"> {r.cov}</span>}</> : '—'}</td>
+        </tr>
+      ))}</tbody>
+    </table></div>
+    <p class="linkrow"><a href={withBase('/stats')}>All season stats</a></p>
+    <p class="caveat">Season totals as entered on MaxPreps; may be incomplete.</p>
+  </>
+)}
+<style>
+  .leaders-cov { display: block; font-size: 0.85rem; color: var(--muted); }
+</style>

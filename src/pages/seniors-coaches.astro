@@ -3,17 +3,18 @@ import { withBase } from '../lib/url';
 import Program from '../layouts/Program.astro';
 import StatsSource from '../components/StatsSource.astro';
 import StatCaveat from '../components/StatCaveat.astro';
-import { getTeam, getRoster, getSeasonStats } from '../lib/data';
-import { seniors } from '../lib/season';
-import { fullName, byNumber, statHighlight, paragraphs } from '../lib/format';
-import { WELCOME_NOTE } from '../config';
+import { getTeam, getRoster, getSeasonStats, getGames, isSeasonOver } from '../lib/data';
+import { welcomeNote } from '../lib/welcome';
+import { seniors, categoryCoverage } from '../lib/season';
+import { fullName, byNumber, seniorHighlight, paragraphs } from '../lib/format';
 const team = getTeam(), roster = getRoster(), stats = getSeasonStats();
-const srs = byNumber(seniors(roster)).map((p) => ({ p, hl: statHighlight(roster, stats, p) }));
+const coverage = categoryCoverage(getGames());
+const srs = byNumber(seniors(roster)).map((p) => ({ p, hl: seniorHighlight(roster, stats, p, coverage) }));
 ---
 <Program title="Seniors & Coaches">
   <h1 class="page-title">Seniors &amp; Coaches</h1>
-  <h2 class="section-title">Welcome</h2>
-  <div class="welcome card">{paragraphs(WELCOME_NOTE).map((t) => <p>{t}</p>)}</div>
+  <h2 class="section-title">{isSeasonOver() ? 'Thank You' : 'Welcome'}</h2>
+  <div class="welcome card">{paragraphs(welcomeNote(isSeasonOver(), team.season).note).map((t) => <p>{t}</p>)}</div>
 
   <h2 class="section-title">The Seniors</h2>
   <p class="muted">{srs.length} seniors. Thank you for everything.</p>
@@ -24,7 +25,7 @@ const srs = byNumber(seniors(roster)).map((p) => ({ p, hl: statHighlight(roster,
         <span class="senior__body">
           <span class="senior__name">{fullName(p)}</span>
           <span class="muted">{p.positions.join(' / ') || 'Position not listed'}</span>
-          {hl && <span class="senior__stat">{hl} this season</span>}
+          {hl && <span class="senior__stat">{hl}</span>}
         </span>
       </a></li>
     ))}

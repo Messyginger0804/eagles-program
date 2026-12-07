@@ -1,10 +1,14 @@
 ---
 // First-visit welcome sheet. Reuses the .sheet look from NumberSheet. No JS = never opens.
-import { WELCOME_NOTE, PROMO } from '../config';
+import { PROMO } from '../config';
 import { paragraphs } from '../lib/format';
-const [heading, ...rest] = paragraphs(WELCOME_NOTE);
+import { getTeam, isSeasonOver } from '../lib/data';
+import { welcomeNote } from '../lib/welcome';
+const over = isSeasonOver();
+const { note, storageKey } = welcomeNote(over, getTeam().season);
+const [heading, ...rest] = paragraphs(note);
 ---
-<dialog id="welcome" class="sheet welcome-sheet" aria-labelledby="welcome-title">
+<dialog id="welcome" class="sheet welcome-sheet" aria-labelledby="welcome-title" data-key={storageKey}>
   <div class="sheet__inner">
     <div class="sheet__grab" aria-hidden="true"></div>
     <div class="sheet__bar">
@@ -22,12 +26,12 @@ const [heading, ...rest] = paragraphs(WELCOME_NOTE);
         <p><a class="welcome-sheet__link" id="welcome-promo-link" href={PROMO.url} target="_blank" rel="noopener">{PROMO.linkText}</a>{PROMO.bodyAfterLink}</p>
       </aside>
     )}
-    <button type="button" class="btn welcome-sheet__go" id="welcome-go">Let's go, Eagles!</button>
+    <button type="button" class="btn welcome-sheet__go" id="welcome-go">{over ? 'Go Eagles' : "Let's go, Eagles!"}</button>
   </div>
 </dialog>
 <script is:inline>
 (function () {
-  var K = 'wh-welcome-dismissed-v1', d = document.getElementById('welcome');
+  var d = document.getElementById('welcome'), K = d && d.getAttribute('data-key') || 'wh-welcome-dismissed-v1';
   if (!d || typeof d.showModal !== 'function') return;
   function mark() { try { localStorage.setItem(K, '1'); } catch (e) {} }
   var seen = true;

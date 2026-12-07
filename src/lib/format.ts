@@ -145,6 +145,33 @@ export function statHighlight(roster: Roster, stats: SeasonStats, player: Player
   return null;
 }
 
+/**
+ * Season highlight for a senior card or the print table, worded by how much of the season the stat covers.
+ * Uses the HIGHLIGHTS order (a QB's passing line first among ties). Prefers a fully covered category; otherwise the most-recorded partial one.
+ * Full: "40 total tackles this season". Missing at most 2 games: "... this season (11 of 12 games recorded)".
+ * Further short: "192 passing yards in 1 recorded game". Null when no non-zero stat.
+ */
+export function seniorHighlight(roster: Roster, stats: SeasonStats, player: Player, coverage: Record<string, { recorded: number; played: number }>): string | null {
+  const mine = playerSeasonStats(roster, stats, player);
+  const found: { cat: string; text: string; rec: number; played: number }[] = [];
+  for (const h of HIGHLIGHTS) {
+    const v = mine.find((c) => c.key === h.cat)?.stats[h.col];
+    if (typeof v !== 'number' || v <= 0) continue;
+    const c = coverage[h.cat];
+    // No per-game rows at all means there is nothing to compare against: treat as complete.
+    const rec = c && c.recorded > 0 ? c.recorded : (c?.played ?? 0);
+    found.push({ cat: h.cat, text: h.text(v), rec, played: c?.played ?? 0 });
+  }
+  // Tie-break only: a QB's passing line goes ahead of the others in the same tier (the sort is stable).
+  if (player.positions.includes('QB')) found.sort((a, b) => Number(b.cat === 'passing') - Number(a.cat === 'passing'));
+  const full = found.find((f) => f.rec >= f.played);
+  if (full) return `${full.text} this season`;
+  if (found.length === 0) return null;
+  const best = found.reduce((a, b) => (b.rec > a.rec ? b : a));
+  if (best.played - best.rec <= 2) return `${best.text} this season (${best.rec} of ${best.played} games recorded)`;
+  return `${best.text} in ${best.rec} recorded game${best.rec === 1 ? '' : 's'}`;
+}
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const STAT_PHRASES: { cat: string; col: string; text: (v: number) => string }[] = [
   { cat: 'touchdowns', col: 'total', text: (v) => plural(v, 'TD') },
