@@ -4,6 +4,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Game, Opponent, ScheduleEvent, Player, Roster, SeasonStats, Team } from './schema.ts';
 import { openReadOnly, readGames, readOpponents, readRoster, readScheduleEvents, readSeasonStats, readTeam } from './db.ts';
 import { sortGames } from './season.ts';
+import { seasonOver } from './playoffs.ts';
+import { PLAYOFF_ROUNDS } from '../config.ts';
 
 let _db: DatabaseSync | undefined;
 const db = () => (_db ??= openReadOnly());
@@ -40,6 +42,10 @@ export function getNextGame(): Game | undefined {
   const id = getTeam().nextGameId;
   const games = getGames();
   return (id ? games.find((g) => g.id === id) : undefined) ?? games.find((g) => g.status === 'scheduled');
+}
+/** True once nothing is scheduled and the team was eliminated or won the title (see seasonOver). */
+export function isSeasonOver(): boolean {
+  return seasonOver(getGames(), PLAYOFF_ROUNDS[getTeam().season] ?? []);
 }
 function getOpponents(): Opponent[] {
   return (cache.opponents ??= readOpponents(db()));
