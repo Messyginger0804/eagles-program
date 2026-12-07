@@ -10,7 +10,8 @@ Config: `vitest.config.ts` only sets `include: ['tests/**/*.test.ts']`. Run with
 - `badges.test.ts`: game badges, round names, venue helpers.
 - `split-record.test.ts`: home/away record split and schedule merge with events.
 - `playoffs.test.ts`: remaining playoff rounds, games-left count, eliminated and champion cases, name normalization, null rounds/results, the games-left cap.
-- `season-over.test.ts`: `seasonOver`, `playoffRun`, `welcomeNote` (inline fixtures).
+- `season-over.test.ts`: `seasonOver` (eliminated, champion, still-scheduled game, no playoff game yet, no games, season missing from the rounds), `playoffRun`, `welcomeNote` (in-season note and original key vs thank-you note, year from data, different key). Inline fixtures.
+- `coverage.test.ts`: `categoryCoverage` (final games with a row vs games played), `coverageLabel` ("N of M games recorded", null when complete or unknown), `seniorHighlight` wording and category choice, and the QB passing tie-break (non-QB keeps HIGHLIGHTS order).
 - `format.test.ts`: `shortName` (box score short names).
 - `fixName.test.ts`: Fix a Name payload shape, removal omits suggested, slug preselect, label switching.
 - `mascot.test.ts`: `isMascotMirror` (match, no match, final game, missing mascot).

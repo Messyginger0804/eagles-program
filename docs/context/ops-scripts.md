@@ -23,4 +23,6 @@ Node version: `.nvmrc` is `24`; `package.json` engines `>=24`. Node runs the `.t
 3. `npm run check:stats`
 4. Commit `db/eagles.db` and push. Merging to `main` deploys (see `ops-deploy.md`).
 
+No script fetches MaxPreps: the pull in step 1 is done by hand or ad hoc from the URLs in data-maxpreps.md (the 2026-12-07 end-of-season refresh was done this way and logged in its audit log). For a final game, set the game final with its result, set `nextGameId` to null in `team.json`, re-import the season stats, then run `check:stats` (existing data notes show as warnings).
+
 Hand edits: open the DB in DB Browser for SQLite, Write Changes, then run `npm run check:stats`.
