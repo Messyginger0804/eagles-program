@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import { basename, resolve } from 'node:path'
 
 // Best-effort shell parser for the gates. It is not a full shell: it lexes a
@@ -319,7 +320,12 @@ function parseTokens(toks) {
 }
 
 function resolveDir(base, arg) {
-  if (!arg || arg.dyn || arg.text === '-' || arg.text.startsWith('~')) return null
+  if (!arg || arg.dyn || arg.text === '-') return null
+  if (arg.text.startsWith('~')) {
+    // Only an unquoted leading `~` or `~/` is the home directory; `~user` and quoted tildes stay unresolved.
+    if (arg.quoted || arg.escaped || (arg.text !== '~' && !arg.text.startsWith('~/'))) return null
+    return resolve(homedir(), arg.text.slice(2))
+  }
   if (arg.text.startsWith('/')) return resolve(arg.text)
   return base == null ? null : resolve(base, arg.text)
 }
@@ -337,7 +343,7 @@ function parseGit(args, baseDir) {
     else if (a === '-c') { info.configs.push(args[i + 1]?.text ?? ''); i += 1 }
     else if (a.startsWith('--config-env=')) info.configs.push(`${a.slice(13).split('=')[0]}=$env`)
     else if (a === '--config-env') { info.configs.push(`${(args[i + 1]?.text ?? '').split('=')[0]}=$env`); i += 1 }
-    else if (a.startsWith('--work-tree=')) dir = resolveDir(dir, { text: a.slice(12), dyn: args[i].dyn })
+    else if (a.startsWith('--work-tree=')) dir = resolveDir(dir, { text: a.slice(12), dyn: args[i].dyn, quoted: true })
     else if (a === '--work-tree') { dir = resolveDir(dir, args[i + 1]); i += 1 }
     else if (a.startsWith('--git-dir=')) dir = null
     else if (a === '--git-dir') { dir = null; i += 1 }
@@ -373,7 +379,7 @@ function skipWrapperArgs(prog, args, baseDir) {
       split = { ...args[i], text: a.startsWith('-S') ? a.slice(2) : a.slice(15) }; i += 1; break
     }
     if (chdirShort && a === '--chdir') { dir = resolveDir(dir, args[i + 1]); i += 2; continue }
-    if (chdirShort && a.startsWith('--chdir=')) { dir = resolveDir(dir, { text: a.slice(8), dyn: args[i].dyn }); i += 1; continue }
+    if (chdirShort && a.startsWith('--chdir=')) { dir = resolveDir(dir, { text: a.slice(8), dyn: args[i].dyn, quoted: true }); i += 1; continue }
     if (chdirShort && a === chdirShort) { dir = resolveDir(dir, args[i + 1]); i += 2; continue }
     i += withValue.includes(a) ? 2 : 1
   }
@@ -415,6 +421,17 @@ class State {
 }
 
 const rawOf = (node, cx) => [cx.src.slice(node.start, node.end), ...node.heredocs.map((h) => h.raw)].filter(Boolean).join('\n')
+// `$(...)` and backtick substitutions in the body of an unquoted heredoc: the shell runs them.
+function heredocSubs({ quoted, body }) {
+  const subs = []
+  for (let i = 0; !quoted && i < body.length; i += 1) {
+    const c = body[i]
+    if (c === '\\') i += 1
+    else if (c === '$' && body[i + 1] === '(') { const end = readBalanced(body, i + 2); subs.push(body.slice(i + 2, end)); i = end }
+    else if (c === '`') { const end = readBacktick(body, i + 1); subs.push(body.slice(i + 1, end)); i = end }
+  }
+  return subs
+}
 const withoutSubs = (text) => text.replace(/\$\([\s\S]*?\)|`[^`]*`/g, '')
 
 function globMatches(pattern, name) {
@@ -457,6 +474,7 @@ function runPipeline({ cmds }, st, stdin, cx) {
 }
 
 function runCommand(cmd, st, stdin, cx) {
+  for (const sub of cmd.heredocs.flatMap(heredocSubs)) parse(sub, st.clone(), cx.depth + 1, cx.out)
   if (cmd.kind === 'subshell') runSeq(cmd.list, st.clone(), stdin, cx)
   else if (cmd.kind === 'group') runSeq(cmd.list, st, stdin, cx)
   else processSimple(cmd, st, stdin, cx)

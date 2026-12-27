@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import { validateConfig } from './validate-config.mjs'
 
 export const hash = (content) => createHash('sha256').update(content).digest('hex')
 
@@ -22,17 +23,23 @@ function gitPath(cwd, ...args) {
 const gitToplevel = (cwd) => gitPath(cwd, '--show-toplevel')
 
 // Root of the main worktree: the parent of the shared git dir (same for every linked worktree).
+// Only a common dir named `.git` implies that layout; bare repos and submodule git dirs get no fallback.
 function mainWorktreeRoot(cwd) {
   const common = gitPath(cwd, '--path-format=absolute', '--git-common-dir')
-  return common ? dirname(common) : null
+  return common && basename(common) === '.git' ? dirname(common) : null
 }
 
 function readConfig(directory) {
   const content = readFileSync(join(directory, '.dfwsc/config.json'))
   const path = join(directory, '.dfwsc/config.json')
-  const value = JSON.parse(content.toString('utf8'))
+  const value = JSON.parse(content.toString('utf8').replace(/^\uFEFF/, ''))
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('config root is not an object')
-  return { content, value, path }
+  const validation = validateConfig(value)
+  // Invalid delegation alone does not make the config malformed: it only denies delegation requests
+  // (resolveConfigDelegation re-checks the value) and must not block unrelated git/gh gates.
+  const otherErrors = validation.errors.filter(error => !validation.delegationErrors.includes(error))
+  if (otherErrors.length) return { content, value, path, malformed: true, errors: validation.errors }
+  return validation.delegationErrors.length ? { content, value, path, delegationErrors: validation.delegationErrors } : { content, value, path }
 }
 
 /**
